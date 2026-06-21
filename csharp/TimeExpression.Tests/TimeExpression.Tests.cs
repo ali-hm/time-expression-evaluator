@@ -61,6 +61,14 @@ public class Tests
     [Fact] public void EdgeCase_ZeroMultiplication() => Assert.Equal(0, Evaluator.Evaluate("0 * 1000"));
     [Fact] public void EdgeCase_DecimalTime() => Assert.Equal(1.5, Evaluator.Evaluate("1.5h"));
 
+    // ========== Invalid Input Handling ==========
+    [Fact] public void Invalid_MissingClosingParenthesis_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate("(1+2"));
+    [Fact] public void Invalid_TrailingToken_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate("1 2"));
+    [Fact] public void Invalid_UnknownUnit_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate("1x"));
+    [Fact] public void Invalid_NonFiniteResult_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate("1/0"));
+    [Fact] public void Invalid_ExpressionTooLong_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate(new string('1', Evaluator.MaxExpressionLength + 1)));
+    [Fact] public void Invalid_ExpressionTooComplex_Throws() => Assert.Throws<ParseException>(() => Evaluator.Evaluate(string.Concat(System.Linq.Enumerable.Repeat("1+", 1100)) + "1"));
+
     // ========== Compilation and Caching Tests ==========
     [Fact] public void Caching_CompiledExpressionReuse() 
     {

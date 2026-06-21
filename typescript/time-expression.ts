@@ -12,6 +12,22 @@ class UnitRegistry {
 }
 
 const registry = new UnitRegistry();
+const MAX_CACHE_SIZE = 1000;
+const MAX_EXPRESSION_LENGTH = 4096;
+const MAX_TOKEN_COUNT = 2048;
+
+function boundedCacheSet(cache: Map<string, any>, key: string, value: any): void {
+  if (cache.size >= MAX_CACHE_SIZE) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+}
+
+function ensureFinite(value: number): number {
+  if (!Number.isFinite(value)) throw Error("non-finite result");
+  return value;
+}
 
 interface Token {
   t: string;
@@ -21,15 +37,19 @@ interface Token {
 class Parser {
   private t: string;
   private p: number;
+  private tokenCount: number;
   private c: Token;
   
   constructor(text: string) {
     this.t = text;
     this.p = 0;
+    this.tokenCount = 0;
     this.c = this.next();
   }
   
   private next(): Token {
+    this.tokenCount++;
+    if (this.tokenCount > MAX_TOKEN_COUNT) throw Error("Expression too complex");
     while (/\s/.test(this.t[this.p])) this.p++;
     if (this.p >= this.t.length) return { t: "eof" };
     
@@ -59,13 +79,21 @@ class Parser {
         let u = this.t.slice(this.p).match(/^[a-z]+/i);
         if (u) {
           this.p += u[0].length;
-          v *= registry.get(u[0]);
+          const factor = registry.get(u[0]);
+          if (factor === undefined) throw Error(`Unknown unit ${u[0]}`);
+          v *= factor;
         }
       }
       return { t: "n", v };
     }
     
     throw Error("parse");
+  }
+
+  parseRoot(): any {
+    const ast = this.parse();
+    if (this.c.t !== 'eof') throw Error("Trailing token");
+    return ast;
   }
   
   parse(p = 0): any {
@@ -92,6 +120,7 @@ class Parser {
     if (this.c.t === '(') {
       this.c = this.next();
       let e = this.parse();
+      if (this.c.t !== ')') throw Error("Missing )");
       this.c = this.next();
       return e;
     }
@@ -103,7 +132,13 @@ function fold(n: any): any {
   if (!n) return n;
   if (n.k === 'u' && n.e.k === 'n') return { k: 'n', v: -n.e.v };
   if (n.k === 'b' && n.l.k === 'n' && n.r.k === 'n') {
-    return { k: 'n', v: eval(`${n.l.v}${n.o}${n.r.v}`) };
+    const left = n.l.v;
+    const right = n.r.v;
+    const value = n.o === '+' ? left + right
+      : n.o === '-' ? left - right
+      : n.o === '*' ? left * right
+      : left / right;
+    return { k: 'n', v: ensureFinite(value) };
   }
   return n;
 }
@@ -111,13 +146,15 @@ function fold(n: any): any {
 const astCache = new Map<string, any>();
 
 function evaluate(expr: string): number {
+  if (typeof expr !== 'string') throw Error("Expression must be a string");
+  if (expr.length > MAX_EXPRESSION_LENGTH) throw Error("Expression too long");
   let ast = astCache.get(expr);
   if (!ast) {
     let p = new Parser(expr);
-    ast = p.parse();
-    astCache.set(expr, ast);
+    ast = p.parseRoot();
+    boundedCacheSet(astCache, expr, ast);
   }
-  return run(ast);
+  return ensureFinite(run(ast));
 }
 
 function run(n: any): number {
@@ -129,7 +166,7 @@ function run(n: any): number {
     '*': run(n.l) * run(n.r),
     '/': run(n.l) / run(n.r)
   };
-  return ops[n.o];
+  return ensureFinite(ops[n.o]);
 }
 
-export { evaluate };
+export { evaluate, MAX_EXPRESSION_LENGTH, MAX_TOKEN_COUNT };

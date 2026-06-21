@@ -1,4 +1,4 @@
-import {evaluate} from './time-expression';
+import {evaluate, MAX_EXPRESSION_LENGTH} from './time-expression';
 
 describe('Time Expression Evaluator', () => {
   // Helper function for floating point comparison
@@ -70,5 +70,14 @@ describe('Time Expression Evaluator', () => {
     test('zero expression', () => expectClose(evaluate('0 + 0h'), 0));
     test('thirty minutes', () => expectClose(evaluate('30m'), 0.5));
     test('large time format', () => expectClose(evaluate('12:00'), 12));
+  });
+
+  describe('Invalid Input Handling', () => {
+    test('missing closing parenthesis throws', () => expect(() => evaluate('(1+2')).toThrow());
+    test('trailing token throws', () => expect(() => evaluate('1 2')).toThrow());
+    test('unknown unit throws', () => expect(() => evaluate('1x')).toThrow());
+    test('non-finite result throws', () => expect(() => evaluate('1/0')).toThrow());
+    test('expression too long throws', () => expect(() => evaluate('1'.repeat(MAX_EXPRESSION_LENGTH + 1))).toThrow());
+    test('expression too complex throws', () => expect(() => evaluate('1+'.repeat(1100) + '1')).toThrow());
   });
 });

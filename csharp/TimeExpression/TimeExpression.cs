@@ -29,10 +29,13 @@ public sealed class Lexer
 {
   private readonly string s;
   private int p;
+  private int tokenCount;
   public Lexer(string s) { this.s = s; p = 0; }
   public Lexer(ReadOnlySpan<char> s) { this.s = s.ToString(); p = 0; }
   public Token Next()
   {
+    tokenCount++;
+    if (tokenCount > Evaluator.MaxTokenCount) throw new ParseException("Expression too complex");
     while (p < s.Length && char.IsWhiteSpace(s[p])) p++;
     if (p >= s.Length) return new(TokenType.EOF, "", 0, p);
     char c = s[p];
@@ -48,7 +51,9 @@ public sealed class Lexer
       {
         p++;
       }
-      double v = double.Parse(s[st..p], CultureInfo.InvariantCulture);
+      var numberText = s[st..p];
+      if (!double.TryParse(numberText, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+        throw new ParseException($"Invalid number '{numberText}'");
       // Check for hh:mm format
       if (p < s.Length && s[p] == ':')
       {
@@ -83,6 +88,7 @@ public sealed class PrattParser
   static readonly Dictionary<TokenType, int> Prec = new() { [TokenType.Plus] = 10, [TokenType.Minus] = 10, [TokenType.Star] = 20, [TokenType.Slash] = 20 };
   public PrattParser(string e)
   {
+    if (e.Length > Evaluator.MaxExpressionLength) throw new ParseException("Expression too long");
     lex = new Lexer(e); cur = lex.Next();
   }
   void Adv() => cur = lex.Next();
@@ -120,31 +126,56 @@ public sealed class PrattParser
     }
     throw new ParseException("Expression expected");
   }
+  static double EnsureFinite(double value)
+  {
+    if (double.IsNaN(value) || double.IsInfinity(value)) throw new ParseException("non-finite result");
+    return value;
+  }
   static Ast Fold(Ast n) => n switch
   {
     UnaryNode u when Fold(u.Expr) is NumberNode x => new NumberNode(-x.Value),
-    BinaryNode b when Fold(b.L) is NumberNode l && Fold(b.R) is NumberNode r => new NumberNode(b.Op switch
+    BinaryNode b when Fold(b.L) is NumberNode l && Fold(b.R) is NumberNode r => new NumberNode(EnsureFinite(b.Op switch
     {
       TokenType.Plus => l.Value + r.Value,
       TokenType.Minus => l.Value - r.Value,
       TokenType.Star => l.Value * r.Value,
       _ => l.Value / r.Value
-    }),
+    })),
     _ => n
   };
 }
 
 public static class Evaluator
 {
+  public const int MaxExpressionLength = 4096;
+  public const int MaxTokenCount = 2048;
+  private const int MaxCacheSize = 1000;
   static readonly ConcurrentDictionary<string, Ast> AstCache = new();
   static readonly ConcurrentDictionary<string, Func<double>> DelegateCache = new();
-  public static double Evaluate(string e) => Compile(e)();
+  static readonly ConcurrentQueue<string> CacheOrder = new();
+  public static double Evaluate(string e) => EnsureFinite(Compile(e)());
   public static Func<double> Compile(string e) => DelegateCache.GetOrAdd(e, key =>
   {
     var ast = AstCache.GetOrAdd(key, k => new PrattParser(k).Parse());
     var body = Build(ast);
-    return Expression.Lambda<Func<double>>(body).Compile();
+    var compiled = Expression.Lambda<Func<double>>(body).Compile();
+    CacheOrder.Enqueue(key);
+    TrimCaches();
+    return () => EnsureFinite(compiled());
   });
+  static double EnsureFinite(double value)
+  {
+    if (double.IsNaN(value) || double.IsInfinity(value)) throw new ParseException("non-finite result");
+    return value;
+  }
+  static void TrimCaches()
+  {
+    while (DelegateCache.Count > MaxCacheSize && CacheOrder.TryDequeue(out var oldest))
+    {
+      DelegateCache.TryRemove(oldest, out _);
+      AstCache.TryRemove(oldest, out _);
+    }
+  }
   static Expression Build(Ast n) => n switch
   {
     NumberNode x => Expression.Constant(x.Value),
