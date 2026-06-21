@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Expression Evaluator - Test Results</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .header h1 { color: #333; margin-bottom: 10px; font-size: 28px; }
+        .header p { color: #666; font-size: 14px; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .stat-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .stat-label { font-size: 12px; color: #999; text-transform: uppercase; font-weight: 600; }
+        .stat-value { font-size: 24px; font-weight: 700; color: #333; margin-top: 5px; }
+        .tests-container {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        thead {
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #495057;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            color: #333;
+        }
+        tr:hover { background: #f8f9fa; }
+        .test-name { font-weight: 500; }
+        .expression { font-family: "Monaco", "Courier New", monospace; color: #667eea; background: #f5f7ff; padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+        .result { font-family: "Monaco", "Courier New", monospace; color: #333; }
+        .pass {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .fail {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #f8d7da;
+            color: #721c24;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .category-row {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #667eea;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+        .summary {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .summary-text { font-size: 16px; color: #333; }
+        .summary-text strong { color: #667eea; font-weight: 700; }
+        .duration { color: #999; font-size: 14px; margin-top: 10px; }
+        @media (max-width: 768px) {
+            table { font-size: 13px; }
+            th, td { padding: 10px; }
+            .header { padding: 20px; }
+            .header h1 { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⏱️ Time Expression Evaluator - JavaScript Test Suite</h1>
+            <p>Comprehensive test coverage for time format parsing and expression evaluation</p>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-label">Total Tests</div>
+                    <div class="stat-value" id="total-tests">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Passed</div>
+                    <div class="stat-value" id="passed-tests" style="color: #28a745;">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Failed</div>
+                    <div class="stat-value" id="failed-tests" style="color: #dc3545;">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Success Rate</div>
+                    <div class="stat-value" id="success-rate">0%</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tests-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 30%;">Test Name</th>
+                        <th style="width: 35%;">Expression</th>
+                        <th style="width: 20%;">Expected</th>
+                        <th style="width: 15%;">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="test-results">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="summary">
+            <div class="summary-text">
+                ✅ <strong id="summary-status">All tests passed!</strong>
+            </div>
+            <div class="duration" id="duration-text"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Time Expression Evaluator Core =====
+        class UnitRegistry { 
+            constructor() { this.units = { m: 1 / 60, h: 1, d: 24 } } 
+            get(u) { return this.units[u] } 
+        }
+        const registry = new UnitRegistry();
+
+        class Parser {
+            constructor(text) { this.t = text; this.p = 0; this.c = this.next(); }
+            next() {
+                while (/\s/.test(this.t[this.p])) this.p++; 
+                if (this.p >= this.t.length) return { t: "eof" };
+                let c = this.t[this.p];
+                if ("+-*/()".includes(c)) { this.p++; return { t: c }; }
+                let m = this.t.slice(this.p).match(/^\d+(\.\d+)?/); 
+                if (m) { 
+                    this.p += m[0].length; 
+                    let v = +m[0]; 
+                    // Check for hh:mm format
+                    if (this.p < this.t.length && this.t[this.p] === ':') {
+                        this.p++; // skip the colon
+                        if (this.p >= this.t.length || !/^\d+/.test(this.t.slice(this.p))) throw Error("Expected minutes after ':'");
+                        let mm_m = this.t.slice(this.p).match(/^\d+/); 
+                        this.p += mm_m[0].length;
+                        let mm = +mm_m[0]; 
+                        v = v + mm / 60; // Convert hh:mm to total hours
+                    } else {
+                        let u = this.t.slice(this.p).match(/^[a-z]+/i); 
+                        if (u) { this.p += u[0].length; v *= registry.get(u[0]); }
+                    }
+                    return { t: "n", v }; 
+                }
+                throw Error("parse");
+            }
+            parse(p = 0) { 
+                let l = this.prefix(); 
+                const prec = { '+': 10, '-': 10, '*': 20, '/': 20 }; 
+                while ((prec[this.c.t] || 0) > p) { 
+                    let o = this.c.t; 
+                    this.c = this.next(); 
+                    l = { k: 'b', o, l, r: this.parse(prec[o]) }; 
+                } 
+                return fold(l); 
+            }
+            prefix() { 
+                if (this.c.t === 'n') { 
+                    let n = { k: 'n', v: this.c.v }; 
+                    this.c = this.next(); 
+                    return n; 
+                } 
+                if (this.c.t === '-') { 
+                    this.c = this.next(); 
+                    return { k: 'u', e: this.parse(30) } 
+                }; 
+                if (this.c.t === '(') { 
+                    this.c = this.next(); 
+                    let e = this.parse(); 
+                    this.c = this.next(); 
+                    return e; 
+                } 
+                throw Error("expr"); 
+            }
+        }
+
+        function fold(n) { 
+            if (!n) return n; 
+            if (n.k === 'u' && n.e.k === 'n') return { k: 'n', v: -n.e.v }; 
+            if (n.k === 'b' && n.l.k === 'n' && n.r.k === 'n') { 
+                return { k: 'n', v: eval(`${n.l.v}${n.o}${n.r.v}`) } 
+            } 
+            return n; 
+        }
+
+        const astCache = new Map();
+        function evaluate(expr) { 
+            let ast = astCache.get(expr); 
+            if (!ast) { 
+                let p = new Parser(expr); 
+                ast = p.parse(); 
+                astCache.set(expr, ast); 
+            } 
+            return run(ast); 
+        }
+
+        function run(n) { 
+            if (n.k === 'n') return n.v; 
+            if (n.k === 'u') return -run(n.e); 
+            return { '+': run(n.l) + run(n.r), '-': run(n.l) - run(n.r), '*': run(n.l) * run(n.r), '/': run(n.l) / run(n.r) }[n.o]; 
+        }
+
+        // ===== Test Suite =====
+        const tests = [
+            // Basic hh:mm format tests
+            { category: "hh:mm Format", name: "OneHour", expr: "1:00", expected: 1 },
+            { category: "hh:mm Format", name: "OneHourThirtyMinutes", expr: "1:30", expected: 1.5 },
+            { category: "hh:mm Format", name: "TwoHoursFortyfiveMinutes", expr: "2:45", expected: 2.75 },
+            { category: "hh:mm Format", name: "ZeroHourThirtyMinutes", expr: "0:30", expected: 0.5 },
+            
+            // Mixed format tests
+            { category: "Mixed Formats", name: "TimeFormatWithHours", expr: "1:30 + 2h", expected: 3.5 },
+            { category: "Mixed Formats", name: "TimeFormatWithMinutes", expr: "1:30 + 30m", expected: 2 },
+            { category: "Mixed Formats", name: "TimeFormatWithDays", expr: "1d + 1:00", expected: 25 },
+            { category: "Mixed Formats", name: "ComplexMixed", expr: "2:30 + 1h - 30m", expected: 3 },
+            { category: "Mixed Formats", name: "TimeFormatMultiple", expr: "1:30 + 2:15", expected: 3.75 },
+            
+            // Operator precedence tests
+            { category: "Operator Precedence", name: "MultiplicationFirst", expr: "2 + 3 * 4h", expected: 14 },
+            { category: "Operator Precedence", name: "DivisionFirst", expr: "10h / 2 + 1h", expected: 6 },
+            { category: "Operator Precedence", name: "LeftToRight", expr: "10h - 2h - 1h", expected: 7 },
+            { category: "Operator Precedence", name: "ComplexPrecedence", expr: "2h * 3 + 1:30", expected: 7.5 },
+            { category: "Operator Precedence", name: "MixedOps", expr: "1:00 + 2h * 2", expected: 5 },
+            
+            // Parentheses tests
+            { category: "Parentheses", name: "SimpleParens", expr: "(2 + 3) * 1h", expected: 5 },
+            { category: "Parentheses", name: "NestedParentheses", expr: "((2 + 3) * 2 + 1) * 1h", expected: 11 },
+            { category: "Parentheses", name: "TimeWithParentheses", expr: "(1:30 + 1:00) * 1h", expected: 2.5 },
+            { category: "Parentheses", name: "ComplexParens", expr: "(10h - 2h) / 2", expected: 4 },
+            { category: "Parentheses", name: "DoubleNesting", expr: "((1:30 + 1:30)) * 1h", expected: 3 },
+            
+            // Unary minus tests
+            { category: "Unary Minus", name: "SimpleUnary", expr: "-5h", expected: -5 },
+            { category: "Unary Minus", name: "UnaryTime", expr: "-1:30", expected: -1.5 },
+            { category: "Unary Minus", name: "UnaryInExpression", expr: "10h + (-2h)", expected: 8 },
+            { category: "Unary Minus", name: "UnaryWithParentheses", expr: "-(2 + 7) * 1h", expected: -9 },
+            
+            // Division tests
+            { category: "Division", name: "SimpleDivision", expr: "10h / 2", expected: 5 },
+            { category: "Division", name: "DivisionWithTime", expr: "3h / 2", expected: 1.5 },
+            { category: "Division", name: "DivisionComplex", expr: "(4:00 + 2h) / 3", expected: 2 },
+            { category: "Division", name: "ChainedDivision", expr: "24h / 2 / 2", expected: 6 },
+            
+            // Complex expression tests
+            { category: "Complex Expressions", name: "LongExpression", expr: "1:30 + 2h * 2 - 1:00 + 10h / 2", expected: 9.5 },
+            { category: "Complex Expressions", name: "AlternatingOps", expr: "1h + 2h - 1h + 3h - 2h", expected: 3 },
+            { category: "Complex Expressions", name: "MixedFormats", expr: "1:30 + 2h - 30m + 1d", expected: 27 },
+            { category: "Complex Expressions", name: "NestedExpression", expr: "((1:00 + 1:00) * 2 + (3:00 - 1:00)) / 2", expected: 3 },
+            { category: "Complex Expressions", name: "LargeExpression", expr: "1h + 2h + 3h + 4h + 5h + 6:00", expected: 21 },
+            
+            // Edge cases
+            { category: "Edge Cases", name: "ZeroExpression", expr: "0 + 0h", expected: 0 },
+            { category: "Edge Cases", name: "ThirtyMinutes", expr: "30m", expected: 0.5 },
+            { category: "Edge Cases", name: "LargeTime", expr: "12:00", expected: 12 }
+        ];
+
+        // Run tests
+        function runTests() {
+            const startTime = performance.now();
+            let passed = 0;
+            let failed = 0;
+            const results = [];
+            let currentCategory = "";
+
+            for (const test of tests) {
+                if (test.category !== currentCategory) {
+                    currentCategory = test.category;
+                    results.push({ isCategory: true, name: currentCategory });
+                }
+
+                try {
+                    const actual = evaluate(test.expr);
+                    const epsilon = 1e-9;
+                    const testPassed = Math.abs(actual - test.expected) < epsilon;
+                    
+                    if (testPassed) {
+                        passed++;
+                        results.push({ ...test, status: "pass", actual });
+                    } else {
+                        failed++;
+                        results.push({ ...test, status: "fail", actual });
+                    }
+                } catch (e) {
+                    failed++;
+                    results.push({ ...test, status: "fail", error: e.message, actual: "ERROR" });
+                }
+            }
+
+            const endTime = performance.now();
+            const duration = endTime - startTime;
+            const total = passed + failed;
+            const successRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+
+            // Update stats
+            document.getElementById("total-tests").textContent = total;
+            document.getElementById("passed-tests").textContent = passed;
+            document.getElementById("failed-tests").textContent = failed;
+            document.getElementById("success-rate").textContent = successRate + "%";
+
+            // Update summary
+            const summaryStatus = failed === 0 ? "✅ All tests passed!" : `❌ ${failed} test${failed !== 1 ? 's' : ''} failed`;
+            document.getElementById("summary-status").textContent = summaryStatus;
+            document.getElementById("duration-text").textContent = `Duration: ${duration.toFixed(2)}ms`;
+
+            // Render results table
+            const tbody = document.getElementById("test-results");
+            tbody.innerHTML = "";
+            
+            for (const result of results) {
+                if (result.isCategory) {
+                    const tr = document.createElement("tr");
+                    tr.className = "category-row";
+                    tr.innerHTML = `<td colspan="4">${result.name}</td>`;
+                    tbody.appendChild(tr);
+                } else {
+                    const tr = document.createElement("tr");
+                    const statusBadge = result.status === "pass" 
+                        ? '<span class="pass">✓ PASS</span>' 
+                        : '<span class="fail">✗ FAIL</span>';
+                    
+                    tr.innerHTML = `
+                        <td class="test-name">${result.name}</td>
+                        <td><span class="expression">${result.expr}</span></td>
+                        <td><span class="result">${typeof result.actual === 'number' ? result.actual.toFixed(10) : result.actual}</span></td>
+                        <td>${statusBadge}</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            }
+        }
+
+        // Run tests when page loads
+        window.addEventListener("load", runTests);
+    </script>
+</body>
+</html>

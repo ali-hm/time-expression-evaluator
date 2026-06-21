@@ -1,0 +1,1 @@
+const {evaluate}=require('./time-expression'); test('arith',()=>{expect(evaluate('1+2*3')).toBe(7)});
