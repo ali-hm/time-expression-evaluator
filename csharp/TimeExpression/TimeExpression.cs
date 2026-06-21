@@ -40,8 +40,20 @@ public sealed class Lexer
     if (char.IsDigit(c) || c == '.')
     {
       int st = p; while (p < s.Length && (char.IsDigit(s[p]) || s[p] == '.')) p++; double v = double.Parse(s[st..p], CultureInfo.InvariantCulture);
-      int id = p; while (p < s.Length && char.IsLetter(s[p])) p++;
-      if (p > id) { var u = s[id..p]; if (!UnitRegistry.TryGet(u.ToString(), out var f)) throw new ParseException("Unknown unit " + u); v *= f; }
+      // Check for hh:mm format
+      if (p < s.Length && s[p] == ':')
+      {
+        p++; // skip the colon
+        if (p >= s.Length || !char.IsDigit(s[p])) throw new ParseException("Expected minutes after ':'");
+        int mm_st = p; while (p < s.Length && char.IsDigit(s[p])) p++;
+        double mm = double.Parse(s[mm_st..p], CultureInfo.InvariantCulture);
+        v = v + mm / 60; // Convert hh:mm to total hours
+      }
+      else
+      {
+        int id = p; while (p < s.Length && char.IsLetter(s[p])) p++;
+        if (p > id) { var u = s[id..p]; if (!UnitRegistry.TryGet(u.ToString(), out var f)) throw new ParseException("Unknown unit " + u); v *= f; }
+      }
       return new(TokenType.Number, "", v, st);
     }
     throw new ParseException($"Unexpected '{c}' at {p}");
