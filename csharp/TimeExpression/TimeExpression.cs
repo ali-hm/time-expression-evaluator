@@ -36,23 +36,40 @@ public sealed class Lexer
     while (p < s.Length && char.IsWhiteSpace(s[p])) p++;
     if (p >= s.Length) return new(TokenType.EOF, "", 0, p);
     char c = s[p];
-    if ("+-*/()".Contains(c)) { p++; return new(c switch { '+' => TokenType.Plus, '-' => TokenType.Minus, '*' => TokenType.Star, '/' => TokenType.Slash, '(' => TokenType.LParen, _ => TokenType.RParen }, c.ToString(), 0, p - 1); }
+    if ("+-*/()".Contains(c))
+    {
+      p++;
+      return new(c switch { '+' => TokenType.Plus, '-' => TokenType.Minus, '*' => TokenType.Star, '/' => TokenType.Slash, '(' => TokenType.LParen, _ => TokenType.RParen }, c.ToString(), 0, p - 1);
+    }
     if (char.IsDigit(c) || c == '.')
     {
-      int st = p; while (p < s.Length && (char.IsDigit(s[p]) || s[p] == '.')) p++; double v = double.Parse(s[st..p], CultureInfo.InvariantCulture);
+      int st = p;
+      while (p < s.Length && (char.IsDigit(s[p]) || s[p] == '.'))
+      {
+        p++;
+      }
+      double v = double.Parse(s[st..p], CultureInfo.InvariantCulture);
       // Check for hh:mm format
       if (p < s.Length && s[p] == ':')
       {
         p++; // skip the colon
-        if (p >= s.Length || !char.IsDigit(s[p])) throw new ParseException("Expected minutes after ':'");
-        int mm_st = p; while (p < s.Length && char.IsDigit(s[p])) p++;
+        if (p >= s.Length || !char.IsDigit(s[p]))
+          throw new ParseException("Expected minutes after ':'");
+        int mm_st = p;
+        while (p < s.Length && char.IsDigit(s[p])) p++;
         double mm = double.Parse(s[mm_st..p], CultureInfo.InvariantCulture);
         v = v + mm / 60; // Convert hh:mm to total hours
       }
       else
       {
-        int id = p; while (p < s.Length && char.IsLetter(s[p])) p++;
-        if (p > id) { var u = s[id..p]; if (!UnitRegistry.TryGet(u.ToString(), out var f)) throw new ParseException("Unknown unit " + u); v *= f; }
+        int id = p;
+        while (p < s.Length && char.IsLetter(s[p])) p++;
+        if (p > id)
+        {
+          var u = s[id..p];
+          if (!UnitRegistry.TryGet(u.ToString(), out var f))
+            throw new ParseException("Unknown unit " + u); v *= f;
+        }
       }
       return new(TokenType.Number, "", v, st);
     }
@@ -64,15 +81,55 @@ public sealed class PrattParser
 {
   Token cur; Lexer lex;
   static readonly Dictionary<TokenType, int> Prec = new() { [TokenType.Plus] = 10, [TokenType.Minus] = 10, [TokenType.Star] = 20, [TokenType.Slash] = 20 };
-  public PrattParser(string e) { lex = new Lexer(e); cur = lex.Next(); }
+  public PrattParser(string e)
+  {
+    lex = new Lexer(e); cur = lex.Next();
+  }
   void Adv() => cur = lex.Next();
-  public Ast Parse() { var a = Expr(); if (cur.Type != TokenType.EOF) throw new ParseException("Trailing token"); return Fold(a); }
-  Ast Expr(int p = 0) { var l = Prefix(); while (Prec.TryGetValue(cur.Type, out var bp) && bp > p) { var op = cur.Type; Adv(); l = new BinaryNode(l, op, Expr(bp)); } return l; }
-  Ast Prefix() { if (cur.Type == TokenType.Number) { var n = new NumberNode(cur.Number); Adv(); return n; } if (cur.Type == TokenType.Minus) { Adv(); return new UnaryNode(TokenType.Minus, Expr(30)); } if (cur.Type == TokenType.LParen) { Adv(); var e = Expr(); if (cur.Type != TokenType.RParen) throw new ParseException("Missing )"); Adv(); return e; } throw new ParseException("Expression expected"); }
+  public Ast Parse()
+  {
+    var a = Expr();
+    if (cur.Type != TokenType.EOF) throw new ParseException("Trailing token"); return Fold(a);
+  }
+  Ast Expr(int p = 0)
+  {
+    var l = Prefix();
+    while (Prec.TryGetValue(cur.Type, out var bp) && bp > p)
+    {
+      var op = cur.Type; Adv(); l = new BinaryNode(l, op, Expr(bp));
+    }
+    return l;
+  }
+  Ast Prefix()
+  {
+    if (cur.Type == TokenType.Number)
+    {
+      var n = new NumberNode(cur.Number); Adv(); return n;
+    }
+    if (cur.Type == TokenType.Minus)
+    {
+      Adv(); return new UnaryNode(TokenType.Minus, Expr(30));
+    }
+    if (cur.Type == TokenType.LParen)
+    {
+      Adv();
+      var e = Expr();
+      if (cur.Type != TokenType.RParen) throw new ParseException("Missing )");
+      Adv();
+      return e;
+    }
+    throw new ParseException("Expression expected");
+  }
   static Ast Fold(Ast n) => n switch
   {
     UnaryNode u when Fold(u.Expr) is NumberNode x => new NumberNode(-x.Value),
-    BinaryNode b when Fold(b.L) is NumberNode l && Fold(b.R) is NumberNode r => new NumberNode(b.Op switch { TokenType.Plus => l.Value + r.Value, TokenType.Minus => l.Value - r.Value, TokenType.Star => l.Value * r.Value, _ => l.Value / r.Value }),
+    BinaryNode b when Fold(b.L) is NumberNode l && Fold(b.R) is NumberNode r => new NumberNode(b.Op switch
+    {
+      TokenType.Plus => l.Value + r.Value,
+      TokenType.Minus => l.Value - r.Value,
+      TokenType.Star => l.Value * r.Value,
+      _ => l.Value / r.Value
+    }),
     _ => n
   };
 }
